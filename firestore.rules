@@ -1,0 +1,32 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function cfgPath() { return /databases/$(database)/documents/archive/config; }
+    function isAdmin() {
+      return request.auth != null
+        && exists(cfgPath())
+        && get(cfgPath()).data.adminUid == request.auth.uid;
+    }
+
+    // 관리자 계정 정보: 누구나 읽기, 처음 한 번만 만들기, 이후 수정·삭제 불가
+    match /archive/config {
+      allow read: if true;
+      allow create: if request.auth != null
+        && request.resource.data.adminUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // 사이트 내용: 누구나 보기, 관리자만 수정
+    match /archive/content {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // 올린 사진: 누구나 보기, 관리자만 추가·삭제
+    match /images/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}
